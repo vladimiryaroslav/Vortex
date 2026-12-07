@@ -1,0 +1,23 @@
+# Build output
+build/
+dist/
+*.obj
+*.res
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# IDE / tooling
+.vs/
+*.user
+*.suo
+.vscode/
+
+# Runtime artefacts
+vortex-scan.txt
+node_modules/
+
+# OS noise
+Thumbs.db
+desktop.ini

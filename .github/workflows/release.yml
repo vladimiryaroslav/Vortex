@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build app and installer
+        shell: cmd
+        run: build.bat
+
+      - name: Verify binaries
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "build/Vortex.exe")) { throw "build/Vortex.exe was not produced" }
+          if (-not (Test-Path "build/VortexSetup.exe")) { throw "build/VortexSetup.exe was not produced" }
+          $app = (Get-Item "build/Vortex.exe").VersionInfo
+          $setup = (Get-Item "build/VortexSetup.exe").VersionInfo
+          Write-Host "App:     $($app.ProductName) $($app.ProductVersion)"
+          Write-Host "Installer: $($setup.ProductName) $($setup.ProductVersion)"
+
+      - name: Package
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $ver = $env:TAG
+          if ([string]::IsNullOrWhiteSpace($ver)) { $ver = "dev" }
+
+          # installer asset
+          Copy-Item build/VortexSetup.exe "VortexSetup-$ver.exe"
+
+          # portable asset
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build/Vortex.exe dist/
+          Copy-Item README.md dist/
+          Copy-Item LICENSE dist/
+          Compress-Archive -Path dist/* -DestinationPath "Vortex-$ver-portable.zip" -Force
+
+          Get-ChildItem "VortexSetup-$ver.exe", "Vortex-$ver-portable.zip" | Format-Table Name, Length
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vortex-win64
+          path: |
+            VortexSetup-*.exe
+            Vortex-*-portable.zip
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            VortexSetup-*.exe
+            Vortex-*-portable.zip
+          generate_release_notes: true

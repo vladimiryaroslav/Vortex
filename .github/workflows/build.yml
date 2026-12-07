@@ -1,0 +1,33 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build app and installer
+        shell: cmd
+        run: build.bat
+
+      - name: Verify binaries
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "build/Vortex.exe")) { throw "build/Vortex.exe was not produced" }
+          if (-not (Test-Path "build/VortexSetup.exe")) { throw "build/VortexSetup.exe was not produced" }
+          (Get-Item "build/Vortex.exe").VersionInfo | Format-List ProductName, ProductVersion, FileVersion
+          (Get-Item "build/VortexSetup.exe").VersionInfo | Format-List ProductName, ProductVersion, FileVersion
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vortex-win64
+          path: |
+            build/Vortex.exe
+            build/VortexSetup.exe
